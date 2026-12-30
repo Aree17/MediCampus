@@ -20,9 +20,9 @@ admin, created = Cuenta.objects.get_or_create(
     defaults={'is_active': True, 'is_staff': True, 'is_superuser': True},
 )
 if created:
-    admin.set_password('Admin12345.')
+    admin.set_password('${DJANGO_SUPERUSER_PASSWORD}')
     admin.save()
-    print('  Superusuario admin creado: admin@medicampus.local / Admin12345.')
+    print('  Superusuario local admin@medicampus.local creado con clave configurada en el entorno.')
 else:
     print('  Superusuario admin ya existe.')
     admin.is_staff = True
@@ -43,10 +43,5 @@ else
     echo "[4/5] Seed de datos omitido (DJANGO_SEED_DATA != true)"
 fi
 
-echo "[5/5] Iniciando servidor Gunicorn..."
-exec gunicorn HistoriasClinicas.wsgi:application \
-    --bind 0.0.0.0:8000 \
-    --workers 4 \
-    --timeout 120 \
-    --access-logfile - \
-    --error-logfile -
+echo "[5/5] Iniciando proceso principal..."
+exec "$@"

@@ -1,547 +1,175 @@
-# MediCampus – Sistema de Historias Clínicas
+# MediCampus — Sistema de Historias Clínicas
 
-MediCampus es una aplicación web para la gestión de los servicios de Bienestar Universitario. Permite administrar usuarios, roles, citas, servicios médicos, historias clínicas, atenciones, reportes y notificaciones.
+MediCampus es el proyecto existente de historias clínicas y bienestar universitario. Esta rama incorpora la práctica APE 09 de Computación en la Nube: contenedores Docker y ejecución local con PostgreSQL. La aplicación base y su autoría corresponden al proyecto de origen: <https://github.com/tandazodev/Historias-Clinicas>.
 
-## Requisitos
+## APE 09 — Ejecución local con Docker
 
-- Git
-- Python 3.12+
-- pip
-- Node.js 18+
-- npm
-
-## Backend
-
-1. Clona el repositorio e ingresa a la carpeta:
-
-```bash
-git clone https://github.com/Michu117/Historias-Clinicas.git
-cd Historias-Clinicas
-cd HistoriasClinicas
-```
-
-2. Crea y activa el entorno virtual:
-
-```bash
-python -m venv venv
-```
-
-**Windows (CMD):** `venv\Scripts\activate`
-**Windows (PowerShell):** `venv\Scripts\Activate.ps1`
-**Linux/macOS:** `source venv/bin/activate`
-
-3. Instala las dependencias (el archivo `requirements.txt` está en la raíz del repositorio):
-
-```bash
-pip install -r ../requirements.txt
-```
-
-4. Ejecuta las migraciones:
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-Cuando el entorno virtual esté activo, la terminal mostrará algo parecido a:
+### Arquitectura
 
 ```text
-(venv)
+Navegador -> 127.0.0.1:8080 -> frontend (React/Vite compilado + Nginx)
+                                      | web_net
+                               backend (Django/Gunicorn:8000)
+                                      | data_net (interna)
+                               db (PostgreSQL 16:5432)
+                                      | volumen pgdata
 ```
 
-Cada vez que se abra una nueva terminal se debe volver a activar el entorno virtual.
+Solo el frontend publica un puerto al host. `medicampus_data` conserva media y `pgdata` conserva PostgreSQL. `data_net` es una red bridge interna, y la base no publica puertos a Windows. El correo usa la salida de consola; no se configura AWS ni servicios externos.
 
----
+### Requisitos y preparación
 
-## 4. Actualizar pip
+Probado en Windows PowerShell con Git 2.45.1, Docker 29.6.2 y Docker Compose v5.3.1 en modo Linux. Node 20 Alpine y Nginx Alpine compilan y sirven el frontend dentro de su Dockerfile multi-stage; Python 3.12 slim ejecuta el backend.
 
-```bash
-python -m pip install --upgrade pip
+```powershell
+docker --version
+docker compose version
+docker info --format 'Servidor: {{.ServerVersion}} | SO: {{.OSType}}'
 ```
 
-En Linux también puede utilizarse:
+El último comando debe indicar `SO: linux`. Después de que la rama autorizada esté disponible en el remoto personal:
 
-```bash
-python3 -m pip install --upgrade pip
+```powershell
+git clone --branch ape09-docker --single-branch https://github.com/Aree17/MediCampus.git
+Set-Location MediCampus
+Copy-Item .env.example .env
 ```
 
----
+Genera tres secretos locales de 32 bytes, guarda los valores solo en `.env` y no los compartas ni los agregues a Git:
 
-## 5. Instalar las dependencias del backend
-
-Ejecuta (desde la carpeta del repositorio):
-
-```bash
-pip install -r requirements.txt
-```
-
-> El archivo `requirements.txt` se encuentra en la raíz del repositorio. Si ya ingresaste a `HistoriasClinicas/`, usa `pip install -r ../requirements.txt`.
-
-Verifica la instalación de Django:
-
-```bash
-python -m django --version
-```
-
----
-
-# Configuración del backend
-
-## 6. Crear el archivo de variables de entorno
-
-Las variables sensibles se cargan desde un archivo `.env` ubicado en la **raíz del repositorio** (junto a `requirements.txt`). Crea el archivo:
-
-```text
-.env
-```
-
-Agrega el siguiente contenido:
-
-```env
-# Django SECRET_KEY — cambia este valor en producción
-SECRET_KEY=django-insecure-!349^8mv0^9_dsy**7_(wm%*p2msa%r0$sktafkaq)ks62rcze
-
-# Modo debug — desactivar en producción (False)
-DEBUG=True
-
-# Configuración SMTP de Gmail para el módulo de Notificaciones
-# 1. Activa la verificación en dos pasos en tu cuenta de Google
-# 2. Genera una contraseña de aplicación en: https://myaccount.google.com/apppasswords
-# 3. Copia la contraseña de 16 caracteres
-
-EMAIL_HOST_USER=tu.correo@gmail.com
-EMAIL_HOST_PASSWORD=abcd1234efgh5678
-DEFAULT_FROM_EMAIL=MediCampus <tu.correo@gmail.com>
-```
-
-> Si no creas el archivo `.env`, el backend usará valores por defecto para `SECRET_KEY` y `DEBUG` (modo desarrollo). En producción es obligatorio definir estas variables.
-
-El archivo `.env` no debe subirse al repositorio.
-
----
-
-## 7. Archivo `.env.example`
-
-El repositorio ya incluye un archivo `.env.example` con las variables necesarias:
-
-```env
-SECRET_KEY=django-insecure-!349^8mv0^9_dsy**7_(wm%*p2msa%r0$sktafkaq)ks62rcze
-DEBUG=True
-EMAIL_HOST_USER=tu.correo@gmail.com
-EMAIL_HOST_PASSWORD=abcd1234efgh5678
-DEFAULT_FROM_EMAIL=MediCampus <tu.correo@gmail.com>
-```
-
----
-
-## 8. Configurar `.gitignore`
-
-El archivo `.gitignore` debe contener, como mínimo:
-
-```gitignore
-# Variables de entorno
-.env
-
-# Entornos virtuales
-venv/
-.venv/
-env/
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Django
-staticfiles/
-media/
-
-# Base de datos local
-db.sqlite3
-
-# Pytest
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Visual Studio Code
-.vscode/
-
-# PyCharm
-.idea/
-
-# Archivos del sistema
-.DS_Store
-Thumbs.db
-```
-
-> No se debe subir información clínica real, contraseñas, tokens ni bases de datos con información privada.
-
----
-
-# Configuración de la base de datos
-
-El proyecto ya viene configurado con SQLite por defecto (no requiere instalar un servidor de base de datos). Django creará automáticamente el archivo `db.sqlite3` al ejecutar las migraciones.
-
-Para desarrollo local, puedes continuar directamente en la sección **Aplicar las migraciones**.
-
----
-
-## Opción alternativa: PostgreSQL
-
-Si deseas usar PostgreSQL en lugar de SQLite, primero debes tenerlo instalado y en ejecución, y luego modificar `settings.py` manualmente.
-
-### Crear la base de datos
-
-Ingresa a PostgreSQL:
-
-```bash
-psql -U postgres
-```
-
-Crea la base de datos:
-
-```sql
-CREATE DATABASE historias_clinicas;
-```
-
-Crea un usuario:
-
-```sql
-CREATE USER historias_user WITH PASSWORD 'cambiar_contrasena';
-```
-
-Concede permisos:
-
-```sql
-GRANT ALL PRIVILEGES ON DATABASE historias_clinicas TO historias_user;
-```
-
-En versiones recientes de PostgreSQL también puede ser necesario conectarse a la base de datos:
-
-```sql
-\c historias_clinicas
-```
-
-Y conceder permisos sobre el esquema público:
-
-```sql
-GRANT ALL ON SCHEMA public TO historias_user;
-```
-
-Sal de PostgreSQL:
-
-```sql
-\q
-```
-
-### Configurar la base de datos en `HistoriasClinicas/HistoriasClinicas/settings.py`
-
-Reemplaza el bloque `DATABASES` por:
-
-```python
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": "historias_clinicas",
-        "USER": "historias_user",
-        "PASSWORD": "cambiar_contrasena",
-        "HOST": "localhost",
-        "PORT": "5432",
-    }
+```powershell
+function New-LabSecret {
+  $bytes = New-Object byte[] 32
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+  ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
 }
+$content = [System.IO.File]::ReadAllText((Resolve-Path '.env'))
+foreach ($name in @('SECRET_KEY', 'POSTGRES_PASSWORD', 'DJANGO_SUPERUSER_PASSWORD')) {
+  $content = [regex]::Replace($content, "(?m)^$name=.*$", "$name=$(New-LabSecret)", 1)
+}
+[System.IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), $content, (New-Object System.Text.UTF8Encoding($false)))
 ```
 
-> Solo se debe utilizar una configuración de base de datos: SQLite o PostgreSQL. No ambas al mismo tiempo.
-
----
-
-# Preparación del backend
-
-## 9. Aplicar las migraciones
-
-Las migraciones crean las tablas necesarias en la base de datos.
-
-Ejecuta:
+Equivalente para preparar el archivo en Linux (el comando no imprime los secretos):
 
 ```bash
-python manage.py makemigrations
+cp .env.example .env
+python - <<'PY'
+import re, secrets
+from pathlib import Path
+p = Path('.env')
+s = p.read_text()
+for name in ('SECRET_KEY', 'POSTGRES_PASSWORD', 'DJANGO_SUPERUSER_PASSWORD'):
+    s = re.sub(rf'(?m)^{name}=.*$', f'{name}={secrets.token_hex(32)}', s, count=1)
+p.write_text(s)
+PY
 ```
 
-Después:
+`DEBUG=False`, `ALLOWED_HOSTS` y `DJANGO_SEED_DATA=false` ya tienen valores locales no sensibles. El `.env` contiene claves privadas, queda ignorado y nunca debe mostrarse en capturas. No uses datos clínicos reales. Para habilitar inicio de sesión local se define una clave aleatoria para el superusuario; el entrypoint no imprime ni cambia la clave de un usuario ya existente.
 
-```bash
-python manage.py migrate
-```
+### Construir y ejecutar
 
-5. Inicia el servidor:
+Todos los comandos usan el identificador fijo `medicampus-ape09`. El entrypoint aplica las migraciones existentes, ejecuta `collectstatic` y luego Gunicorn; no se requiere ejecutar `makemigrations`.
 
-```bash
-python manage.py runserver
-```
-
-El backend queda disponible en `http://127.0.0.1:8000/`.
-
-## Frontend
-
-Abre otra terminal y ejecuta:
-
-```bash
-cd Historias-Clinicas
-cd MediCampus-FrontEnd
-npm install
-npm run dev
-```
-
-Abre `http://localhost:5173/` en el navegador.
-
----
-
-# Ejecución con Docker
-
-## Requisitos
-
-- Docker 24+ y Docker Compose 2.20+
-- Verifica con: `docker --version && docker compose version`
-
----
-
-## 1. Construir las imágenes
-
-Solo necesario la primera vez o tras cambios en el código:
-
-```bash
-docker compose build
-```
-
-Construye dos imágenes:
-- **`historias-clinicas-backend`** — Django + Gunicorn
-- **`historias-clinicas-frontend`** — Nginx con el frontend compilado
-
----
-
-## 2. Iniciar los servicios
-
-### Opción A: Base de datos vacía (solo admin)
-
-```bash
-docker compose up -d
-```
-
-El backend arranca automáticamente con:
-1. Migraciones aplicadas
-2. Superusuario `admin@medicampus.local` creado
-3. Servidor Gunicorn en puerto `8000`
-
-### Opción B: Con datos de prueba precargados (recomendado)
-
-**Linux / macOS:**
-```bash
-DJANGO_SEED_DATA=true docker compose up -d
-```
-
-**Windows (PowerShell):**
 ```powershell
-$env:DJANGO_SEED_DATA="true"
-docker compose up -d
+docker compose -p medicampus-ape09 config --quiet
+docker compose -p medicampus-ape09 build
+docker compose -p medicampus-ape09 up -d
+docker compose -p medicampus-ape09 ps
 ```
 
-**Windows (CMD):**
-```cmd
-set DJANGO_SEED_DATA=true
-docker compose up -d
-```
+Abre <http://localhost:8080/>. Comprueba el estado de Django, PostgreSQL y el proxy:
 
-Además de lo anterior, se ejecuta el script `seed_all` que crea roles, profesionales, pacientes, historias clínicas, antecedentes, casos, documentos, citas, consultas, derivaciones y notificaciones de demostración.
-
----
-
-## 3. Acceder a la aplicación
-
-| Servicio | URL | Descripción |
-|----------|-----|-------------|
-| Frontend | `http://localhost` | Aplicación web React |
-| Backend API | `http://localhost:8000` | API REST Django |
-| Admin Django | `http://localhost:8000/admin/` | Panel de administración |
-| Swagger | `http://localhost:8000/api/docs/` | Documentación interactiva |
-| ReDoc | `http://localhost:8000/api/redoc/` | Documentación alternativa |
-
----
-
-## 4. Usuarios disponibles
-
-### Sin seed (`DJANGO_SEED_DATA` por defecto):
-
-| Email | Contraseña | Rol | Redirige a |
-|-------|------------|-----|------------|
-| `admin@medicampus.local` | `Admin12345.` | Superadmin + Admin | `/seguridad/dashboard` |
-
-### Con seed (`DJANGO_SEED_DATA=true`):
-
-| Email | Contraseña | Rol |
-|-------|------------|-----|
-| `admin@medicampus.local` | `Admin12345.` | Superadmin |
-| `dr.juan@medicampus.com` | `MediCampus2024!` | Médico |
-| `dra.maria@medicampus.com` | `MediCampus2024!` | Psicólogo |
-| `dr.carlos@medicampus.com` | `MediCampus2024!` | Odontólogo |
-| `ts.ana@medicampus.com` | `MediCampus2024!` | Trabajador Social |
-| `est.pedro@medicampus.com` | `MediCampus2024!` | Estudiante |
-| `laura.garcia@email.com` | `Paciente12345.` | Paciente |
-| `roberto.castro@email.com` | `Paciente12345.` | Paciente |
-| `carmen.ruiz@email.com` | `Paciente12345.` | Paciente |
-| `diego.morales@email.com` | `Paciente12345.` | Paciente |
-| `sofia.vega@email.com` | `Paciente12345.` | Paciente |
-
----
-
-## 5. Gestión de servicios
-
-```bash
-# Ver estado
-docker compose ps
-
-# Ver logs de ambos servicios
-docker compose logs -f
-
-# Ver logs de un servicio específico
-docker compose logs backend
-docker compose logs frontend
-
-# Detener (los datos persisten)
-docker compose stop
-
-# Reanudar
-docker compose start
-
-# Detener y eliminar contenedores (datos persisten)
-docker compose down
-
-# Detener, eliminar contenedores y borrar la base de datos
-docker compose down --volumes
-```
-
-> Usa `--volumes` para empezar completamente desde cero.
-
----
-
-## 6. Variables de entorno
-
-**Linux / macOS:**
-```bash
-DJANGO_SEED_DATA=true DEBUG=True docker compose up -d
-```
-
-**Windows (PowerShell):**
 ```powershell
-$env:DJANGO_SEED_DATA="true"
-$env:DEBUG="True"
-docker compose up -d
+docker compose -p medicampus-ape09 exec backend python manage.py check
+docker compose -p medicampus-ape09 exec backend python manage.py shell -c "from django.db import connection; print(connection.vendor); c=connection.cursor(); c.execute('SELECT 1'); print(c.fetchone())"
+curl.exe -f -s -o NUL -w "HTTP %{http_code}`n" http://localhost:8080/
+curl.exe -f -s -o NUL -w "HTTP %{http_code}`n" http://localhost:8080/health/
 ```
 
-**Windows (CMD):**
-```cmd
-set DJANGO_SEED_DATA=true
-set DEBUG=True
-docker compose up -d
-```
+Resultados esperados: `System check identified no issues`, `postgresql`, `(1,)` y HTTP 200 para ambas rutas.
 
-| Variable | Default | Descripción |
-|----------|---------|-------------|
-| `DJANGO_SEED_DATA` | `false` | `true` para cargar datos demo completos (roles, usuarios, historias clínicas, citas, consultas, derivaciones, notificaciones) |
-| `SECRET_KEY` | (fija en docker-compose) | Clave secreta de Django |
-| `DEBUG` | `False` | Activa el modo debug de Django |
-| `EMAIL_BACKEND` | `console` | Backend de correo (`console` imprime en la terminal) |
+### Comparación single-stage y multi-stage del backend
 
----
+El frontend ya era multi-stage y se conserva: Node 20 Alpine genera `dist` y Nginx Alpine sirve únicamente esos archivos. Para comparar el backend se usa una sola base `python:3.12-slim`, el mismo contexto, el mismo código, la resolución fijada en `requirements.ape09.lock` (obtenida de `requirements.txt`), Gunicorn 23.0.0 y el mismo contrato de usuario, entrypoint, comando y puerto. El lock adicional es necesario porque `requirements.txt` deja dependencias AWS con rangos abiertos; así ambas imágenes y futuras reconstrucciones de APE 09 usan versiones idénticas. El baseline conserva las herramientas `gcc` y `dos2unix` de la imagen original; el optimizado instala dependencias desde wheels temporales montados desde `builder` y no incorpora esos archivos ni herramientas al runtime.
 
-## 7. Solución de problemas
+Prueba el baseline con los mismos servicios y volumen de laboratorio:
 
-### El puerto 80 ya está en uso
-
-```bash
-# Edita docker-compose.yml y cambia "80:80" por "8080:80"
-# Luego accede en http://localhost:8080
-```
-
-### El puerto 8000 ya está en uso
-
-```bash
-# Edita docker-compose.yml y cambia "8000:8000" por "8001:8000"
-```
-
-### El admin de Django se ve sin estilos
-
-```bash
-# Reconstruye la imagen del backend y reinicia
-docker compose build backend
-docker compose up -d
-```
-
-### El contenedor backend se reinicia continuamente
-
-```bash
-# Limpia los datos y vuelve a iniciar
-docker compose down --volumes
-```
-
-**Linux / macOS:**
-```bash
-DJANGO_SEED_DATA=true docker compose up -d
-```
-
-**Windows (PowerShell):**
 ```powershell
-$env:DJANGO_SEED_DATA="true"
-docker compose up -d
+docker compose -p medicampus-ape09 -f docker-compose.yml -f docker-compose.baseline.yml config --quiet
+docker compose -p medicampus-ape09 -f docker-compose.yml -f docker-compose.baseline.yml build backend
+docker compose -p medicampus-ape09 -f docker-compose.yml -f docker-compose.baseline.yml up -d
+docker compose -p medicampus-ape09 -f docker-compose.yml -f docker-compose.baseline.yml ps
+docker compose -p medicampus-ape09 -f docker-compose.yml -f docker-compose.baseline.yml exec backend python manage.py check
+docker compose -p medicampus-ape09 -f docker-compose.yml -f docker-compose.baseline.yml exec backend python manage.py shell -c "from django.db import connection; print(connection.vendor); c=connection.cursor(); c.execute('SELECT 1'); print(c.fetchone())"
 ```
 
-**Windows (CMD):**
-```cmd
-set DJANGO_SEED_DATA=true
-docker compose up -d
+Después construye y activa la imagen optimizada (el frontend y PostgreSQL siguen siendo los mismos):
+
+```powershell
+docker compose -p medicampus-ape09 build backend
+docker compose -p medicampus-ape09 up -d --no-deps backend
+docker compose -p medicampus-ape09 ps
+docker compose -p medicampus-ape09 exec backend python manage.py check
+docker compose -p medicampus-ape09 exec backend python manage.py shell -c "from django.db import connection; print(connection.vendor); c=connection.cursor(); c.execute('SELECT 1'); print(c.fetchone())"
 ```
 
-### Error `host not found in upstream "backend"` (solo Windows)
+Medición realizada con `docker image inspect --format '{{.Size}}'` para ambas imágenes locales, en la misma plataforma `linux/amd64`. MiB usa 1 048 576 bytes. Son tamaños de imagen reportados por Docker, no memoria ni tráfico de descarga.
 
-El contenedor frontend (Nginx) intenta resolver el nombre `backend` antes de que el servicio esté registrado en la red de Docker.
+| Imagen | ID abreviado | Bytes | MiB |
+|---|---|---:|---:|
+| `medicampus-ape09-backend:baseline` | `1c0ddcaf8c7f` | 166463743 | 158,75 |
+| `medicampus-ape09-backend:optimized` | `7232f1b7badac` | 98630363 | 94,06 |
+| Reducción | — | 67833380 | 64,69 (40,75 %) |
 
-**Solución:** Reconstruye la imagen del frontend:
+La comparación controlada usa la misma base Python (digest `sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76`) y ambas imágenes instalan el mismo lock. La reducción observada corresponde principalmente a retirar `gcc`, `dos2unix` y dependencias de compilación del runtime. Repite los comandos de medición si reconstruyes las imágenes.
 
-```bash
-docker compose build frontend
-docker compose up -d
+### CMD, ENTRYPOINT, logs y comandos internos
+
+`ENTRYPOINT ["/entrypoint.sh"]` conserva el arranque común: migraciones, estáticos y configuración idempotente del usuario local. El script termina con `exec "$@"`. `CMD` contiene por defecto Gunicorn con `HistoriasClinicas.wsgi:application` y `0.0.0.0:8000`; el comando se puede sustituir en una ejecución. `EXPOSE 8000` documenta el puerto interno y no lo publica al host.
+
+```powershell
+docker image inspect medicampus-ape09-backend:optimized --format '{{json .Config.Entrypoint}}'
+docker image inspect medicampus-ape09-backend:optimized --format '{{json .Config.Cmd}}'
+docker run --rm --entrypoint python medicampus-ape09-backend:optimized --version
+docker compose -p medicampus-ape09 run --rm --no-deps backend python --version
+docker compose -p medicampus-ape09 logs --tail=30 backend db
+docker compose -p medicampus-ape09 exec backend python manage.py check
+docker image ls medicampus-ape09-backend
 ```
 
-Si el error persiste, verifica que el backend esté funcionando:
+El entrypoint corre antes de un `CMD` sustituido, por lo que necesita la base activa. Los logs pueden mostrar información operativa; revísalos antes de compartirlos.
 
-```bash
-docker compose logs backend
+### Persistencia
+
+Prueba reproducible con un marcador ficticio en una tabla dedicada de laboratorio (no usa tablas clínicas):
+
+```powershell
+docker compose -p medicampus-ape09 exec -T db psql -U medicampus_lab -d medicampus_lab -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS ape09_persistencia (marcador text PRIMARY KEY); INSERT INTO ape09_persistencia (marcador) VALUES ('ape09-medicampus-persistencia-2026') ON CONFLICT DO NOTHING; SELECT marcador FROM ape09_persistencia WHERE marcador = 'ape09-medicampus-persistencia-2026';"
+docker compose -p medicampus-ape09 down
+docker compose -p medicampus-ape09 up -d
+docker compose -p medicampus-ape09 exec -T db psql -U medicampus_lab -d medicampus_lab -v ON_ERROR_STOP=1 -c "SELECT marcador FROM ape09_persistencia WHERE marcador = 'ape09-medicampus-persistencia-2026';"
 ```
 
-### Error `exec /entrypoint.sh: no such file or directory` (solo Windows)
+El mismo marcador se conserva porque `down` sin `-v` elimina contenedores y redes, pero no los volúmenes. Para detener sin borrar contenedores usa `docker compose -p medicampus-ape09 stop`; para reanudar, `docker compose -p medicampus-ape09 start`. **No uses `docker compose down -v`** en esta práctica.
 
-El archivo `entrypoint.sh` se clonó con saltos de línea CRLF (Windows), por lo que el shebang `#!/bin/bash\r` no se encuentra dentro del contenedor Linux.
+### Solución de problemas observados
 
-**Solución:** Reconstruye la imagen del backend:
+- Si el puerto local 8080 está ocupado, cambia solo el lado izquierdo de `127.0.0.1:8080:80` y actualiza las URLs de las pruebas.
+- PostgreSQL tiene healthcheck y el backend espera que esté saludable. Si acaba de iniciar, consulta `docker compose -p medicampus-ape09 ps` y luego los logs de `db` y `backend`.
+- El frontend usa `npm install --legacy-peer-deps`, igual que la configuración preexistente, y compila su propio `dist` en Node. La construcción mostró 28 avisos de vulnerabilidad de npm y una advertencia de chunk grande; no se actualizaron dependencias ni se alteró el lockfile dentro del alcance del APE.
 
-```bash
-docker compose build backend
-docker compose up -d
-```
+### Contenedores frente a máquinas virtuales
 
-Si el error persiste después de clonar el repo en Windows, asegúrate de tener el archivo `.gitattributes` en la raíz (ya incluido en el proyecto) y vuelve a clonar:
+Un contenedor comparte el kernel del host y empaqueta aplicación y dependencias; normalmente arranca con menos sobrecarga y permite distribuir imágenes con rapidez. Una VM incluye un sistema operativo invitado y ofrece un límite de aislamiento distinto, con más recursos y tareas de administración. Compose facilita reproducir servicios, redes y volúmenes localmente; una VM suele ser útil cuando se requiere otro kernel o un entorno completo independiente. Ambos requieren configuración de seguridad, actualizaciones, control de acceso y protección de datos. No se midió una VM en esta práctica.
 
-```bash
-git clone https://github.com/Michu117/Historias-Clinicas.git
-```
+### Referencias
 
----
-
-## Notas
-
-- **Base de datos:** usa SQLite por defecto, no requiere configuración adicional.
-- **Variables de entorno:** no es necesario crear archivos `.env` para desarrollo local.
-- **Roles:** se precargan automáticamente al ejecutar `migrate`.
-- **Superusuario:** `python manage.py createsuperuser` para acceder a `/admin/`.
-- **Registro:** `POST /api/v1/auth/register` desde la API.
-- **Documentación API:** `http://127.0.0.1:8000/api/docs/`.
+- Docker multi-stage: <https://docs.docker.com/build/building/multi-stage/>
+- Referencia Dockerfile (`CMD`, `ENTRYPOINT`, `COPY`): <https://docs.docker.com/reference/dockerfile/>
+- Docker Compose: <https://docs.docker.com/compose/>
+- Redes Compose: <https://docs.docker.com/compose/how-tos/networking/>
+- `docker compose down` y volúmenes: <https://docs.docker.com/reference/cli/docker/compose/down/>
+- Imagen oficial PostgreSQL: <https://hub.docker.com/_/postgres>
+- Proyecto base: <https://github.com/tandazodev/Historias-Clinicas>

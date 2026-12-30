@@ -3,32 +3,78 @@ services:
     build:
       context: .
       dockerfile: HistoriasClinicas/Dockerfile
-    container_name: medicampus-backend
+    image: medicampus-ape09-backend:optimized
     expose:
       - "8000"
-    ports:
-      - "8000:8000"
     volumes:
       - medicampus_data:/data
     environment:
-      - DB_DIR=/data
-      - MEDIA_ROOT=/data/media
-      - SECRET_KEY=${SECRET_KEY:-django-insecure-docker-9^8mv0^9_dsy**7_(wm%*p2msa%r0$sktafkaq)ks62rcze}
-      - DEBUG=${DEBUG:-False}
-      - DJANGO_SEED_DATA=${DJANGO_SEED_DATA:-false}
-      - EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB:?Define POSTGRES_DB en .env}
+      DB_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      DB_PORT: "5432"
+      DB_SSLMODE: disable
+      DB_DIR: /data
+      MEDIA_ROOT: /data/media
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en .env}
+      DEBUG: ${DEBUG:-False}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,frontend}
+      DJANGO_SEED_DATA: ${DJANGO_SEED_DATA:-false}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:?Define DJANGO_SUPERUSER_PASSWORD en .env}
+      EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    networks:
+      - web_net
+      - data_net
 
   frontend:
     build:
       context: .
       dockerfile: MediCampus-FrontEnd/Dockerfile
-    container_name: medicampus-frontend
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
+    networks:
+      - web_net
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Define POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - data_net
 
 volumes:
   medicampus_data:
+  pgdata:
+
+networks:
+  web_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    internal: true

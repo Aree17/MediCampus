@@ -1,0 +1,6 @@
+services:
+  backend:
+    image: medicampus-ape09-backend:baseline
+    build:
+      context: .
+      dockerfile: HistoriasClinicas/Dockerfile.baseline
