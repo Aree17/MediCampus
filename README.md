@@ -4,7 +4,11 @@ MediCampus es el proyecto existente de historias clínicas y bienestar universit
 
 ## APE 10 — Despliegue en AWS (EC2 y RDS)
 
-**[Ver el video demostrativo del despliegue (2:20)](Documentacion/ape10/MediCampus_demo_APE10.mp4)**
+### Video demostrativo del despliegue (2:20)
+
+https://github.com/user-attachments/assets/13fa86af-eb81-40cb-9e86-194ee92e70d0
+
+Si el reproductor no aparece, [descarga el video](https://github.com/Aree17/MediCampus/raw/main/Documentacion/ape10/MediCampus_demo_APE10.mp4).
 
 El video es un montaje de capturas del despliegue realizado el 31 de diciembre de 2026: imágenes en Amazon ECR, instancia EC2, base de datos privada en Amazon RDS, contenedores en ejecución, conexión TLS 1.3 y creación y persistencia de un usuario de prueba. No tiene audio; las explicaciones aparecen como subtítulos. La aplicación no se mantiene publicada en Internet, por lo que el video sirve como evidencia de su funcionamiento.
 
