@@ -2,6 +2,12 @@
 
 MediCampus es el proyecto existente de historias clínicas y bienestar universitario. Esta rama incorpora la práctica APE 09 de Computación en la Nube: contenedores Docker y ejecución local con PostgreSQL. La aplicación base y su autoría corresponden al proyecto de origen: <https://github.com/tandazodev/Historias-Clinicas>.
 
+## APE 10 — Despliegue en AWS (EC2 y RDS)
+
+**[Ver el video demostrativo del despliegue (2:20)](Documentacion/ape10/MediCampus_demo_APE10.mp4)**
+
+El video es un montaje de capturas del despliegue realizado el 31 de diciembre de 2026: imágenes en Amazon ECR, instancia EC2, base de datos privada en Amazon RDS, contenedores en ejecución, conexión TLS 1.3 y creación y persistencia de un usuario de prueba. No tiene audio; las explicaciones aparecen como subtítulos. La aplicación no se mantiene publicada en Internet, por lo que el video sirve como evidencia de su funcionamiento.
+
 ## APE 09 — Ejecución local con Docker
 
 ### Arquitectura
